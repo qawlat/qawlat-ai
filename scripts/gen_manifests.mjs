@@ -15,9 +15,10 @@ const files = {
     metadata: { description: m.description, version: m.version },
     plugins: [{ name: m.name, source: "./plugin", description: m.description, version: m.version, category: "education", keywords: m.keywords }],
   },
-  "plugin/.codex-plugin/plugin.json": {
+  // خارج plugin/ عمدًا: فحص دليل Claude يمسح plugin/ ويرفض ذكر ملفّ الإعداد فيه (رفض v1.0.0، 2026-12-09).
+  ".codex-plugin/plugin.json": {
     name: m.name, version: m.version, description: m.description, author, homepage: m.homepage,
-    repository: repo, license: "MIT", keywords: m.keywords, skills: "./skills/", mcpServers: "./.mcp.json",
+    repository: repo, license: "MIT", keywords: m.keywords, skills: "./plugin/skills/", mcpServers: "./plugin/.mcp.json",
     interface: {
       displayName: m.displayName, shortDescription: m.description, longDescription: m.longDescription,
       developerName: "Qawlat", category: "Education", capabilities: ["Read"], websiteURL: m.homepage,
