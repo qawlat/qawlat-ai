@@ -80,7 +80,7 @@ test("get_qawla: الكتاب بالرسم الإملائيّ يبلغ ٱلۡك�
 test("verify_quote: صحيح ومحرَّف وملفَّق", async () => {
   const t = quran["112"].a[0].t;
   const ok = await call("verify_quote", { text: `﴿${t}﴾` });
-  assert.equal(ok.status, "exact"); assert.ok(ok.places.includes("112:1"));
+  assert.equal(ok.status, "exact"); assert.ok(ok.places.some((p: any) => p.ref === "112:1" && p.cite === "سورة الإخلاص - آية ١"));
   const near = await call("verify_quote", { text: "قل هو الله احد" });
   assert.equal(near.status, "letters_match");
   assert.equal(near.places[0].ayah, t);

@@ -9,7 +9,8 @@ type J = Record<string, any>;
 export const INSTRUCTIONS =
   "Qawlat is an encyclopedia of Quranic roots analysed from the Quran text alone (no tafsir, hadith, or external lexicons). " +
   "Call get_guide once before answering. Never quote a verse from memory: fetch it with get_ayah or check it with verify_quote. " +
-  "Cite the source link returned by each tool. Credit: Qawlat (qawlat.com), CC BY 4.0.";
+  "Write each verse location exactly as the `cite` field returns it (e.g. سورة البقرة - آية ١٥٣), never as 2:153 or البقرة ٢:١٥٣. " +
+  "Do not add hadith, narrators, or tafsir. Cite the source link returned by each tool. Credit: Qawlat (qawlat.com), CC BY 4.0.";
 
 const ATTR = "قَولات — qawlat.com · CC BY 4.0 · تحليل آليّ من القرءان وحده";
 const ro = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
@@ -114,6 +115,14 @@ function expandRefs(refs: string[]): string[] {
   return out;
 }
 
+// صيغة الموضع الوحيدة المعروضة: «سورة البقرة - آية ١٥٣» (قرار المالك 2026-12-11).
+const AR_DIGITS = (x: string | number) => String(x).replace(/[0-9]/g, (d) => "٠١٢٣٤٥٦٧٨٩"[+d]);
+export function citeOf(ref: string, cat: Catalog): string {
+  const [sn, an] = ref.split(":");
+  const name = cat.surahs.find((x) => x.n === +sn)?.name ?? sn;
+  return `سورة ${name} - آية ${AR_DIGITS(an)}`;
+}
+
 // ——— الأدوات ———
 const handlers: Record<string, (a: Args, st: Store, cat: Catalog) => Promise<J>> = {
   async get_guide(_a, st) {
@@ -135,14 +144,14 @@ const handlers: Record<string, (a: Args, st: Store, cat: Catalog) => Promise<J>>
     }, `${SITE}/ai/`);
   },
 
-  async get_ayah(a, st) {
+  async get_ayah(a, st, cat) {
     const refs = expandRefs(arr(a, "refs", 20, true));
     if (!refs.length) throw new ToolError("أعطني مرجعًا واحدًا على الأقلّ.");
     const full = s(a, "detail") === "full";
     const items = await Promise.all(refs.map(async (ref) => {
       const t = await st.kv<J>(`a:${ref}`);
       if (!t) return { ref, error: "لا توجد آية بهذا الرقم." };
-      const item: J = { ref, surah: t.surah, text: t.t, juz: t.juz, page: t.page, source: url("ayah", ...ref.split(":")) };
+      const item: J = { ref, cite: citeOf(ref, cat), surah: t.surah, text: t.t, juz: t.juz, page: t.page, source: url("ayah", ...ref.split(":")) };
       if (a.text_only === true) return item;
       const [sn, an] = ref.split(":");
       const d = await st.json<J>(`/data/ayah-analysis/${sn}/${an}.json`);
@@ -354,7 +363,7 @@ const handlers: Record<string, (a: Args, st: Store, cat: Catalog) => Promise<J>>
       query: q,
       roots: take(roots.map((r) => ({ root: r, occurrences: cat.roots[r] }))),
       words: take([...words].sort((x, y) => y.c - x.c)),
-      ayahs: { total: hits.length, results: take(hits.map((l) => ({ ref: l.ref, text: l.ut }))) },
+      ayahs: { total: hits.length, results: take(hits.map((l) => ({ ref: l.ref, cite: citeOf(l.ref, cat), text: l.ut }))) },
       surahs: take(cat.surahs.filter((x) => x.k.includes(k)).map((x) => ({ n: x.n, name: x.name }))),
       topics: take(cat.topics.filter((x) => x.k.includes(k)).map((x) => ({ id: x.id, title: x.title }))),
       fields: take(cat.fields.filter((x) => x.k.includes(k)).map((x) => ({ name: x.name }))),
@@ -363,20 +372,20 @@ const handlers: Record<string, (a: Args, st: Store, cat: Catalog) => Promise<J>>
     }, `${SITE}/search.html`);
   },
 
-  async verify_quote(a, st) {
+  async verify_quote(a, st, cat) {
     const raw = s(a, "text", true);
     const text = raw.replace(/[﴿﴾«»"]/gu, "").replace(/[٠-٩0-9]+\s*$/u, "").normalize("NFC").trim().replace(/\s+/gu, " ");
     const k = key(text);
     if (!k) throw new ToolError("لا يوجد نصّ عربيّ للتحقّق منه.");
     const lines = await st.quran();
     const exact = lines.filter((l) => l.ut.normalize("NFC").includes(text));
-    if (exact.length) return wrap({ status: "exact", verdict: "مطابق للمصحف حرفيًّا.", places: exact.slice(0, 20).map((l) => l.ref), total: exact.length });
+    if (exact.length) return wrap({ status: "exact", verdict: "مطابق للمصحف حرفيًّا.", places: exact.slice(0, 20).map((l) => ({ ref: l.ref, cite: citeOf(l.ref, cat) })), total: exact.length });
     const padded = ` ${k} `;
     const near = lines.filter((l) => l.ku.includes(padded) || l.ki.includes(padded));
     if (near.length) return wrap({
       status: "letters_match",
       verdict: "الحروف مطابقة لكنّ الرسم أو الضبط يختلف. استعمل النصّ العثمانيّ المعاد هنا، لا النصّ المدخَل.",
-      places: near.slice(0, 10).map((l) => ({ ref: l.ref, ayah: l.ut })), total: near.length,
+      places: near.slice(0, 10).map((l) => ({ ref: l.ref, cite: citeOf(l.ref, cat), ayah: l.ut })), total: near.length,
     });
     return wrap({ status: "not_found", verdict: "لم يُعثر على هذا النصّ في القرءان بهذا الترتيب. لا تعرضه آيةً." });
   },
