@@ -10,6 +10,7 @@ export const INSTRUCTIONS =
   "Qawlat is an encyclopedia of Quranic roots analysed from the Quran text alone (no tafsir, hadith, or external lexicons). " +
   "Call get_guide once before answering. Never quote a verse from memory: fetch it with get_ayah or check it with verify_quote. " +
   "Write each verse location exactly as the `cite` field returns it (e.g. سورة البقرة - آية ١٥٣), never as 2:153 or البقرة ٢:١٥٣. " +
+  "Say where a quote sits inside its verse only with the `where` field (مطلع الآية · خاتمة الآية · وسط الآية · الآية كاملة); never call a verse the first or last of its surah unless a tool says so. " +
   "Do not add hadith, narrators, or tafsir. Cite the source link returned by each tool. Credit: Qawlat (qawlat.com), CC BY 4.0.";
 
 const ATTR = "قَولات — qawlat.com · CC BY 4.0 · تحليل آليّ من القرءان وحده";
@@ -117,6 +118,18 @@ function expandRefs(refs: string[]): string[] {
 
 // صيغة الموضع الوحيدة المعروضة: «سورة البقرة - آية ١٥٣» (قرار المالك 2026-12-11).
 const AR_DIGITS = (x: string | number) => String(x).replace(/[0-9]/g, (d) => "٠١٢٣٤٥٦٧٨٩"[+d]);
+// موضع الاقتباس داخل آيته، نصًّا جاهزًا لا يُترك للصياغة (التبس «آخر آية في سورة طه» بخاتمة الآية، 2026-12-11).
+export function whereIn(l: { ku: string; ki: string }, k: string): string | undefined {
+  const pad = ` ${k} `;
+  for (const line of [l.ku, l.ki]) {
+    if (!line.includes(pad)) continue;
+    if (line === pad) return "الآية كاملة";
+    if (line.startsWith(pad)) return "مطلع الآية";
+    if (line.endsWith(pad)) return "خاتمة الآية";
+    return "وسط الآية";
+  }
+  return undefined;
+}
 export function citeOf(ref: string, cat: Catalog): string {
   const [sn, an] = ref.split(":");
   const name = cat.surahs.find((x) => x.n === +sn)?.name ?? sn;
@@ -132,6 +145,7 @@ const handlers: Record<string, (a: Args, st: Store, cat: Catalog) => Promise<J>>
       rules: [
         "المصدر داخليّ بحت: أجب ممّا تعيده الأدوات. لا تضف تفسيرًا ولا أسباب نزول ولا سيرة ولا معاجم خارجيّة، وإن طلب المستخدم ذلك فبيّن أنّه خارج قَولات.",
         "لا تكتب آية من الذاكرة. اجلبها بـget_ayah أو تحقّق منها بـverify_quote، واجعل النصّ الحرفيّ وحده بين ﴿ ﴾.",
+        "موضع الاقتباس داخل آيته من حقل where وحده (مطلع الآية · خاتمة الآية · وسط الآية · الآية كاملة)، ولا تقل إنّ الآية أوّل السورة أو آخرها ما لم تقله أداة.",
         "اكتب الموضع بهذه الصيغة وحدها: «سورة البقرة - آية ١٥٣»، اسم السورة كاملًا ثمّ رقم الآية. لا تكتب «البقرة ٢:١٥٣» ولا «2:153» ولا رقم السورة.",
         "اكتب «القرءان» بهذا الرسم في العربيّة.",
         "الترادف ثابت (تقارب في أصل المعنى مع اختلاف الدقائق)، والمنفيّ هو التطابق. فقل «لا يطابق الظنُّ الشكَّ» لا «ليس مرادفًا له».",
@@ -379,13 +393,13 @@ const handlers: Record<string, (a: Args, st: Store, cat: Catalog) => Promise<J>>
     if (!k) throw new ToolError("لا يوجد نصّ عربيّ للتحقّق منه.");
     const lines = await st.quran();
     const exact = lines.filter((l) => l.ut.normalize("NFC").includes(text));
-    if (exact.length) return wrap({ status: "exact", verdict: "مطابق للمصحف حرفيًّا.", places: exact.slice(0, 20).map((l) => ({ ref: l.ref, cite: citeOf(l.ref, cat) })), total: exact.length });
+    if (exact.length) return wrap({ status: "exact", verdict: "مطابق للمصحف حرفيًّا.", places: exact.slice(0, 20).map((l) => ({ ref: l.ref, cite: citeOf(l.ref, cat), where: whereIn(l, k) })), total: exact.length });
     const padded = ` ${k} `;
     const near = lines.filter((l) => l.ku.includes(padded) || l.ki.includes(padded));
     if (near.length) return wrap({
       status: "letters_match",
       verdict: "الحروف مطابقة لكنّ الرسم أو الضبط يختلف. استعمل النصّ العثمانيّ المعاد هنا، لا النصّ المدخَل.",
-      places: near.slice(0, 10).map((l) => ({ ref: l.ref, cite: citeOf(l.ref, cat), ayah: l.ut })), total: near.length,
+      places: near.slice(0, 10).map((l) => ({ ref: l.ref, cite: citeOf(l.ref, cat), where: whereIn(l, k), ayah: l.ut })), total: near.length,
     });
     return wrap({ status: "not_found", verdict: "لم يُعثر على هذا النصّ في القرءان بهذا الترتيب. لا تعرضه آيةً." });
   },

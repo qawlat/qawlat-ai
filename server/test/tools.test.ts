@@ -84,6 +84,10 @@ test("verify_quote: صحيح ومحرَّف وملفَّق", async () => {
   const near = await call("verify_quote", { text: "قل هو الله احد" });
   assert.equal(near.status, "letters_match");
   assert.equal(near.places[0].ayah, t);
+  const end = await call("verify_quote", { text: "وقل رب زدني علما" });
+  assert.ok(end.places.some((p: any) => p.cite === "سورة طه - آية ١١٤" && p.where === "خاتمة الآية"), JSON.stringify(end.places));
+  const whole = await call("verify_quote", { text: `﴿${t}﴾` });
+  assert.ok(whole.places.some((p: any) => p.ref === "112:1" && p.where === "الآية كاملة"), JSON.stringify(whole.places));
   const bad = await call("verify_quote", { text: "قل هو الله واحد احد" });
   assert.equal(bad.status, "not_found");
 });
