@@ -1,13 +1,12 @@
 {
   "name": "qawlat",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Quranic roots, word forms, ayah analysis, topics, opposites, and statistics, drawn from the Quran text alone.",
   "author": {
     "name": "Qawlat",
     "url": "https://qawlat.com"
   },
   "homepage": "https://qawlat.com/ai/",
-  "repository": "https://github.com/qawlat/qawlat-ai",
   "license": "MIT",
   "keywords": [
     "quran",
@@ -19,8 +18,13 @@
     "ayah",
     "surah",
     "islamic-studies",
-    "linguistics",
-    "mcp"
+    "linguistics"
   ],
+  "mcpServers": {
+    "qawlat": {
+      "type": "http",
+      "url": "https://qawlat.com/mcp"
+    }
+  },
   "privacyPolicyUrl": "https://qawlat.com/privacy.html"
 }

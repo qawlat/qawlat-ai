@@ -6,14 +6,14 @@
   },
   "metadata": {
     "description": "Quranic roots, word forms, ayah analysis, topics, opposites, and statistics, drawn from the Quran text alone.",
-    "version": "1.0.1"
+    "version": "1.0.2"
   },
   "plugins": [
     {
       "name": "qawlat",
       "source": "./plugin",
       "description": "Quranic roots, word forms, ayah analysis, topics, opposites, and statistics, drawn from the Quran text alone.",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "category": "education",
       "keywords": [
         "quran",

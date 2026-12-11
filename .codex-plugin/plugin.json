@@ -1,6 +1,6 @@
 {
   "name": "qawlat",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Quranic roots, word forms, ayah analysis, topics, opposites, and statistics, drawn from the Quran text alone.",
   "author": {
     "name": "Qawlat",
@@ -23,7 +23,7 @@
     "mcp"
   ],
   "skills": "./plugin/skills/",
-  "mcpServers": "./plugin/.mcp.json",
+  "mcpServers": "./.codex-plugin/mcp.json",
   "interface": {
     "displayName": "Qawlat — قَولات",
     "shortDescription": "Quranic roots, word forms, ayah analysis, topics, opposites, and statistics, drawn from the Quran text alone.",

@@ -4,11 +4,14 @@ import { readFileSync, writeFileSync, existsSync } from "node:fs";
 const m = JSON.parse(readFileSync("manifest.source.json", "utf8"));
 const repo = `https://github.com/${m.owner}/qawlat-ai`;
 const author = { name: "Qawlat", url: "https://qawlat.com" };
+const mcpServers = { qawlat: { type: "http", url: m.mcpUrl } };
 const files = {
-  "plugin/.mcp.json": { mcpServers: { qawlat: { type: "http", url: m.mcpUrl } } },
+  // ملفّ إعداد الخادم لـCodex خارج plugin/؛ وحزمة Claude تعرّف الخادم داخل تعريفها (لا ملفّ إعدادٍ مستقلّ فيها).
+  ".codex-plugin/mcp.json": { mcpServers },
   "plugin/.claude-plugin/plugin.json": {
     name: m.name, version: m.version, description: m.description, author, homepage: m.homepage,
-    repository: repo, license: "MIT", keywords: m.keywords, privacyPolicyUrl: m.privacy,
+    // بلا repository: حقلٌ غير رابطيّ يحمل عنوانًا فيُسقطه فحص الدليل (رفض v1.0.1، 2026-12-10).
+    license: "MIT", keywords: m.keywords.filter((k) => k !== "mcp"), mcpServers, privacyPolicyUrl: m.privacy,
   },
   ".claude-plugin/marketplace.json": {
     name: m.owner, owner: { name: "Qawlat", url: "https://qawlat.com" },
@@ -18,7 +21,7 @@ const files = {
   // خارج plugin/ عمدًا: فحص دليل Claude يمسح plugin/ ويرفض ذكر ملفّ الإعداد فيه (رفض v1.0.0، 2026-12-09).
   ".codex-plugin/plugin.json": {
     name: m.name, version: m.version, description: m.description, author, homepage: m.homepage,
-    repository: repo, license: "MIT", keywords: m.keywords, skills: "./plugin/skills/", mcpServers: "./plugin/.mcp.json",
+    repository: repo, license: "MIT", keywords: m.keywords, skills: "./plugin/skills/", mcpServers: "./.codex-plugin/mcp.json",
     interface: {
       displayName: m.displayName, shortDescription: m.description, longDescription: m.longDescription,
       developerName: "Qawlat", category: "Education", capabilities: ["Read"], websiteURL: m.homepage,
