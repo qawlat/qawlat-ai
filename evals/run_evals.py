@@ -2,6 +2,7 @@
 """قياس أثر حزمة قَولات: كلّ سؤالٍ يُشغَّل مرّتين بـ`claude -p` ويُصحَّح بفحوصٍ حتميّة.
 
   with_plugin  الحزمة كاملة (المهارة + الأوامر + خادم MCP على qawlat.com/mcp)
+  connector_only  خادم MCP وحده بلا مهارة ولا أوامر — كموصِل claude.ai (لكشف تجاوز الموصِل)
   baseline     النموذج وحده: بلا حزمة ولا MCP
 
 كلا التشغيلين في مجلّدٍ فارغ، بلا أدوات ويب ولا ملفّات، وبإعدادات المشروع وحدها، فلا يتسرّب
@@ -34,7 +35,7 @@ DENY = ["Bash", "Read", "Write", "Edit", "Glob", "Grep", "WebFetch", "WebSearch"
 # ── التشغيل ──────────────────────────────────────────────────────────────────
 def run_one(claude: str, prompt: str, config: str, model: str, config_dir: str | None, timeout: int) -> list[dict]:
     with tempfile.TemporaryDirectory(prefix="qawlat-eval-") as work:
-        mcp = {"mcpServers": {"qawlat": {"type": "http", "url": MCP_URL}}} if config == "with_plugin" else {"mcpServers": {}}
+        mcp = {"mcpServers": {"qawlat": {"type": "http", "url": MCP_URL}}} if config in ("with_plugin", "connector_only") else {"mcpServers": {}}
         mcp_file = Path(work) / "mcp.json"
         mcp_file.write_text(json.dumps(mcp))
         cmd = [
@@ -48,6 +49,8 @@ def run_one(claude: str, prompt: str, config: str, model: str, config_dir: str |
         ]
         if config == "with_plugin":
             cmd += ["--plugin-dir", str(PLUGIN), "--allowedTools", "mcp__qawlat__*"]
+        elif config == "connector_only":
+            cmd += ["--allowedTools", "mcp__qawlat__*"]
         env = dict(os.environ)
         if config_dir:
             env["CLAUDE_CONFIG_DIR"] = os.path.expanduser(config_dir)
