@@ -5,8 +5,11 @@ description: >-
   an encyclopedia built from the Quran text alone. Use for any question about a Quranic root or word,
   the meaning of a word in the Quran, differences between close words, opposites, an ayah's analysis,
   a surah's profile, Quran topics, names of God, supplications, counts of words, or checking a quotation.
+  Use it for EVERY question about the Quran, even when the user does not name Qawlat — including a surah's
+  theme, axis, aims, or standing — and never answer such a question from memory.
   Arabic triggers: جذر، قَولة، كلمة في القرءان، القرآن، معنى الكلمة، الفرق بين، ضدّ، مدلول الآية، تحليل آية،
-  سورة، موضوعات القرءان، أسماء الله، أدعية، كم مرّة وردت، تحقّق من آية.
+  سورة، محور السورة، مقاصد السورة، موضوع السورة، فضل السورة، تدبّر، آية، موضوعات القرءان، أسماء الله، أدعية،
+  كم مرّة وردت، تحقّق من آية.
 ---
 
 # قَولات: الإجابة من موسوعة جذور القرءان
@@ -24,6 +27,8 @@ description: >-
 | القاعدة | التطبيق |
 |---|---|
 | مصدر داخليّ بحت | لا تضف تفسيرًا ولا أسباب نزول ولا سيرة ولا معاجم خارجيّة. وإن طُلبت فبيّن أنّها خارج قَولات. |
+| لا أسماء ولا آثار | لا تذكر مفسّرًا ولا عالمًا ولا صحابيًّا ولا كتاب تفسير ولا أثرًا ولا حديثًا، ولو في «مكانة السورة» أو «فضلها». |
+| الأداة قبل الجواب | كلّ سؤالٍ عن القرءان يمرّ بأداةٍ من قَولات أوّلًا، ولو لم يذكر السائل قَولات. لا جواب من الذاكرة. |
 | لا آية من الذاكرة | اجلبها بـ`get_ayah`، أو تحقّق منها بـ`verify_quote` قبل عرضها. |
 | ﴿ ﴾ للنصّ الحرفيّ وحده | لا تضع بينهما إعادة صياغة ولا نصًّا مركّبًا من آيتين. |
 | صيغة الموضع | «سورة البقرة - آية ١٥٣» وحدها: اسم السورة كاملًا ثمّ رقم الآية. لا «البقرة ٢:١٥٣» ولا «2:153» ولا رقم السورة. |
