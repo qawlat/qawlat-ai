@@ -178,3 +178,26 @@ test("كلفة المعالجة: أثقل الأدوات دون ١٠ م.ث بع�
   console.log("متوسّط م.ث للطلب الدافئ:", ms.toFixed(2));
   assert.ok(ms < 40, String(ms)); // تشمل قراءة القرص المحلّيّ، فالسقف أوسع من الحدّ الفعليّ
 });
+
+// العدّاد المجهول: لا يصل إليه نصّ السؤال ولا الوسائط ولا العنوان (privacy.html)
+test("count: الطريقة والأداة والنتيجة فقط، بلا وسائط ولا عنوان", async () => {
+  const pts: { blobs?: string[]; doubles?: number[]; indexes?: string[] }[] = [];
+  const env = { USAGE: { writeDataPoint: (p: (typeof pts)[number]) => void pts.push(p) } };
+  const secret = "سؤالٌ سرّيّ عن الصبر 9f3a";
+  const req = new Request("https://qawlat.com/mcp", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-nf-client-connection-ip": "203.0.113.7" },
+    body: JSON.stringify([
+      { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "search", arguments: { query: secret } } },
+      { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: secret, arguments: {} } },
+      { jsonrpc: "2.0", id: 3, method: "ping" },
+    ]),
+  });
+  await handleRequest(req, env as never, st);
+  assert.equal(pts.length, 3);
+  const dump = JSON.stringify(pts);
+  assert.ok(!dump.includes("9f3a") && !dump.includes("الصبر") && !dump.includes("203.0.113"), dump);
+  assert.deepEqual(pts[0].blobs?.slice(0, 2), ["tools/call", "search"]);
+  assert.deepEqual(pts[1].blobs, ["tools/call", "", "error"]);
+  assert.deepEqual(pts[2].blobs, ["ping", "", "ok"]);
+});

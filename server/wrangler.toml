@@ -10,3 +10,8 @@ enabled = false
 name = "RATE_LIMITER"
 namespace_id = "1001"
 simple = { limit = 120, period = 60 }
+
+# عدّادٌ مجهول: الطريقة والأداة والنتيجة فقط (privacy.html)
+[[analytics_engine_datasets]]
+binding = "USAGE"
+dataset = "qawlat_mcp_usage"

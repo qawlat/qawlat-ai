@@ -3,7 +3,20 @@ import { TOOLS, ToolError, callTool, INSTRUCTIONS } from "./tools.ts";
 
 export interface Env {
   RATE_LIMITER?: { limit(o: { key: string }): Promise<{ success: boolean }> };
+  USAGE?: { writeDataPoint(p: { blobs?: string[]; doubles?: number[]; indexes?: string[] }): void };
 }
+
+// عدّادٌ مجهول (Cloudflare Analytics Engine): اسم الطريقة واسم الأداة والنتيجة فقط.
+// لا نصّ سؤال ولا وسائط ولا عنوان ولا هويّة — الوسائط لا تمرّ إلى هذه الدالّة أصلًا.
+export function count(env: Env, m: Rpc, outcome: "ok" | "error" | "unknown"): void {
+  if (!env.USAGE || typeof m?.method !== "string") return;
+  const tool = m.method === "tools/call" && TOOLS.some((t) => t.name === m.params?.name) ? String(m.params!.name) : "";
+  try {
+    env.USAGE.writeDataPoint({ blobs: [m.method.slice(0, 32), tool, outcome], doubles: [1], indexes: [tool || m.method.slice(0, 32)] });
+  } catch { /* العدّ لا يُسقط الطلب */ }
+}
+const outcomeOf = (r: object | null): "ok" | "error" | "unknown" =>
+  !r ? "unknown" : "error" in r || (r as { result?: { isError?: boolean } }).result?.isError ? "error" : "ok";
 
 // خادم MCP عديم الحالة، للقراءة فقط، بنقل Streamable HTTP وردود JSON.
 // بلا مكتبة SDK عمدًا: حدّ المعالجة في الطبقة المجّانيّة ١٠ م.ث، والبروتوكول هنا أربع طرق.
@@ -80,10 +93,13 @@ export async function handleRequest(req: Request, env: Env, s: Store): Promise<R
     return new Response(JSON.stringify(err(null, -32700, "Parse error")), { status: 400, headers: JSON_HEADERS });
   }
   if (Array.isArray(body)) {
-    const out = (await Promise.all(body.map((m) => handleRpc(m, s)))).filter(Boolean);
+    const all = await Promise.all(body.map((m) => handleRpc(m, s)));
+    body.forEach((m, i) => count(env, m, outcomeOf(all[i])));
+    const out = all.filter(Boolean);
     return out.length ? new Response(JSON.stringify(out), { headers: JSON_HEADERS }) : new Response(null, { status: 202, headers: CORS });
   }
   const out = await handleRpc(body, s);
+  count(env, body, outcomeOf(out));
   return out ? new Response(JSON.stringify(out), { headers: JSON_HEADERS }) : new Response(null, { status: 202, headers: CORS });
 }
 
