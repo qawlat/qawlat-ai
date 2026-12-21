@@ -6,13 +6,21 @@ export interface Env {
   USAGE?: { writeDataPoint(p: { blobs?: string[]; doubles?: number[]; indexes?: string[] }): void };
 }
 
-// عدّادٌ مجهول (Cloudflare Analytics Engine): اسم الطريقة واسم الأداة والنتيجة فقط.
-// لا نصّ سؤال ولا وسائط ولا عنوان ولا هويّة — الوسائط لا تمرّ إلى هذه الدالّة أصلًا.
+// عدّادٌ مجهول (Cloudflare Analytics Engine): اسم الطريقة واسم الأداة والنتيجة،
+// ومعها الجذر أو رقم السورة في أدواتهما وحدها، بشرط أن يكون جذرًا أو رقمًا فعلًا.
+// لا نصّ سؤال ولا عبارة search أو verify_quote ولا وسائط أخرى ولا عنوان ولا هويّة.
+const ROOT_TOOLS = new Set(["get_root", "get_root_occurrences", "get_abwab", "get_antonym"]);
+function target(tool: string, a: unknown): string {
+  const v = (k: string) => (a && typeof a === "object" ? String((a as Record<string, unknown>)[k] ?? "") : "");
+  if (ROOT_TOOLS.has(tool)) { const r = v("root").replace(/[\u064B-\u0652\u0670\u0640\s]/g, ""); return /^[\u0621-\u064A]{1,4}$/.test(r) ? r : ""; }
+  if (tool === "get_surah") { const n = Number(v("surah")); return Number.isInteger(n) && n >= 1 && n <= 114 ? String(n) : ""; }
+  return "";
+}
 export function count(env: Env, m: Rpc, outcome: "ok" | "error" | "unknown"): void {
   if (!env.USAGE || typeof m?.method !== "string") return;
   const tool = m.method === "tools/call" && TOOLS.some((t) => t.name === m.params?.name) ? String(m.params!.name) : "";
   try {
-    env.USAGE.writeDataPoint({ blobs: [m.method.slice(0, 32), tool, outcome], doubles: [1], indexes: [tool || m.method.slice(0, 32)] });
+    env.USAGE.writeDataPoint({ blobs: [m.method.slice(0, 32), tool, outcome, tool ? target(tool, m.params?.arguments) : ""], doubles: [1], indexes: [tool || m.method.slice(0, 32)] });
   } catch { /* العدّ لا يُسقط الطلب */ }
 }
 const outcomeOf = (r: object | null): "ok" | "error" | "unknown" =>
