@@ -191,23 +191,17 @@ test("count: الطريقة والأداة والنتيجة فقط، بلا وس
       { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "search", arguments: { query: secret } } },
       { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: secret, arguments: {} } },
       { jsonrpc: "2.0", id: 3, method: "ping" },
-      { jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "get_root", arguments: { root: "صبر" } } },
-      { jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "get_root", arguments: { root: secret } } },
-      { jsonrpc: "2.0", id: 6, method: "tools/call", params: { name: "get_surah", arguments: { surah: "103" } } },
-      { jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "verify_quote", arguments: { text: secret } } },
+      { jsonrpc: "2.0", id: 4, method: secret },
     ]),
   });
   await handleRequest(req, env as never, st);
-  assert.equal(pts.length, 7);
+  assert.equal(pts.length, 4);
+  assert.equal(pts[3].blobs?.[0], "other");
   const dump = JSON.stringify(pts);
   assert.ok(!dump.includes("9f3a") && !dump.includes("الصبر") && !dump.includes("203.0.113"), dump);
   assert.deepEqual(pts[0].blobs?.slice(0, 2), ["tools/call", "search"]);
-  assert.deepEqual(pts[1].blobs, ["tools/call", "", "error", ""]);
-  assert.deepEqual(pts[2].blobs, ["ping", "", "ok", ""]);
-  assert.equal(pts[3].blobs?.[3], "صبر");
-  assert.equal(pts[4].blobs?.[3], "");
-  assert.equal(pts[5].blobs?.[3], "103");
-  assert.equal(pts[6].blobs?.[3], "");
+  assert.deepEqual(pts[1].blobs, ["tools/call", "", "error"]);
+  assert.deepEqual(pts[2].blobs, ["ping", "", "ok"]);
 });
 
 test("get_surah: «الناس» ليست «النساء»", async () => {
