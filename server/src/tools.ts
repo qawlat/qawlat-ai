@@ -96,11 +96,25 @@ async function resolveRoot(cat: Catalog, input: string): Promise<string> {
   throw new ToolError(near.length ? `الجذر «${input}» غير موجود. أقرب ما وُجد: ${near.join("، ")}` : `الجذر «${input}» غير موجود. جرّب أداة search.`);
 }
 
+const surahName = (t: string) =>
+  t.normalize("NFC").replace(/[\u064B-\u0652\u0670\u0640ء]/gu, "").replace(/^\s*سورة\s+/u, "").replace(/[أإآٱ]/gu, "ا").replace(/ى/gu, "ي").replace(/ة/gu, "ه").trim();
+
+// المطابقة الحرفيّة على كلماتٍ تامّة: لا يُقبل «حَدٌ» من داخل «أَحَدٌ». وعلامة الوقف بعد الكلمة لا تمنعها.
+function hasWords(line: string, text: string): boolean {
+  for (let i = line.indexOf(text); i >= 0; i = line.indexOf(text, i + 1)) {
+    const before = line[i - 1], after = line.slice(i + text.length);
+    if ((i === 0 || before === " ") && /^[\u06D6-\u06DC\u06DE\u06E9]*(\s|$)/u.test(after)) return true;
+  }
+  return false;
+}
+
 async function resolveSurah(cat: Catalog, input: string) {
   const num = Number(input.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))));
   if (Number.isInteger(num) && num >= 1 && num <= 114) return cat.surahs[num - 1];
-  const k = key(input.replace(/^\s*سورة\s+/u, ""));
-  const hit = k ? cat.surahs.find((x) => x.k === k) ?? cat.surahs.find((x) => x.k.includes(k)) : undefined;
+  const k = key(input.replace(/[\u064B-\u0652\u0670\u0640]/gu, "").replace(/^\s*سورة\s+/u, ""));
+  // key() يحذف الألف والهمز، فيستوي «الناس» و«النساء»: الاسم بألفه أوّلًا.
+  const named = surahName(input);
+  const hit = k ? cat.surahs.find((x) => surahName(x.name) === named) ?? cat.surahs.find((x) => x.k === k) ?? cat.surahs.find((x) => x.k.includes(k)) : undefined;
   if (!hit) throw new ToolError(`لم أجد سورة باسم «${input}».`);
   return hit;
 }
@@ -394,13 +408,13 @@ const handlers: Record<string, (a: Args, st: Store, cat: Catalog) => Promise<J>>
     const k = key(text);
     if (!k) throw new ToolError("لا يوجد نصّ عربيّ للتحقّق منه.");
     const lines = await st.quran();
-    const exact = lines.filter((l) => l.ut.normalize("NFC").includes(text));
+    const exact = lines.filter((l) => hasWords(l.ut.normalize("NFC"), text));
     if (exact.length) return wrap({ status: "exact", verdict: "مطابق للمصحف حرفيًّا.", places: exact.slice(0, 20).map((l) => ({ ref: l.ref, cite: citeOf(l.ref, cat), where: whereIn(l, k) })), total: exact.length });
     const padded = ` ${k} `;
     const near = lines.filter((l) => l.ku.includes(padded) || l.ki.includes(padded));
     if (near.length) return wrap({
       status: "letters_match",
-      verdict: "الحروف مطابقة لكنّ الرسم أو الضبط يختلف. استعمل النصّ العثمانيّ المعاد هنا، لا النصّ المدخَل.",
+      verdict: "قريبٌ من الآية، والمقارنة لا تنظر إلى الألف والهمز والضبط، فقد تختلف كلمة (قال/قل). ليس هذا إقرارًا بالنصّ المدخَل: استعمل النصّ العثمانيّ المعاد هنا وحده.",
       places: near.slice(0, 10).map((l) => ({ ref: l.ref, cite: citeOf(l.ref, cat), where: whereIn(l, k), ayah: l.ut })), total: near.length,
     });
     return wrap({ status: "not_found", verdict: "لم يُعثر على هذا النصّ في القرءان بهذا الترتيب. لا تعرضه آيةً." });

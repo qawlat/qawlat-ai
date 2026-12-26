@@ -209,3 +209,16 @@ test("count: الطريقة والأداة والنتيجة فقط، بلا وس
   assert.equal(pts[5].blobs?.[3], "103");
   assert.equal(pts[6].blobs?.[3], "");
 });
+
+test("get_surah: «الناس» ليست «النساء»", async () => {
+  for (const [name, n] of [["الناس", 114], ["سورة الناس", 114], ["النساء", 4], ["النسا", 4], ["سُورَة النَّاس", 114]] as const)
+    assert.equal((await call("get_surah", { surah: name })).n, n, name);
+  for (const x of (await st.catalog()).surahs) assert.equal((await call("get_surah", { surah: x.name })).n, x.n, x.name);
+});
+
+test("verify_quote: لا جزء كلمةٍ مطابقًا، ولا إقرار بلفظٍ مغيَّر", async () => {
+  assert.notEqual((await call("verify_quote", { text: "حَدٌ" })).status, "exact");
+  const alt = await call("verify_quote", { text: "قال هو الله أحد" });
+  assert.notEqual(alt.status, "exact");
+  assert.doesNotMatch(alt.verdict ?? "", /الحروف مطابقة/);
+});
