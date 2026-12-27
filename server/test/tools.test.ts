@@ -224,6 +224,12 @@ test("حدود الطلب: الحجم والدفعة والجذر الموروث
   assert.equal((await post(JSON.stringify(Array(11).fill(ping)))).status, 400);
   assert.equal((await post(JSON.stringify(Array(10).fill(ping)))).status, 200);
   assert.equal((await post(JSON.stringify({ ...ping, x: "a".repeat(70_000) }))).status, 413);
+  // بلا Content-Length: يُقطع عند السقف ولا يُقرأ الباقي.
+  let pulled = 0;
+  const body = new ReadableStream({ pull(c) { pulled++; if (pulled > 1000) c.close(); else c.enqueue(new Uint8Array(16 * 1024)); } });
+  const res = await handleRequest(new Request("https://x/mcp", { method: "POST", body, duplex: "half" } as RequestInit), {}, st);
+  assert.equal(res.status, 413);
+  assert.ok(pulled < 10, String(pulled));
   await assert.rejects(call("get_root", { root: "constructor" }), ToolError);
 });
 

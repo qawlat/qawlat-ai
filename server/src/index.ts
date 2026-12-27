@@ -78,6 +78,20 @@ export async function handleRpc(m: Rpc, s: Store): Promise<object | null> {
   }
 }
 
+// يُقرأ الجسم مجزّأً ويُقطع عند السقف: ترويسة الطول قد تغيب أو تكذب.
+async function readCapped(req: Request): Promise<string | null> {
+  if (!req.body) return "";
+  const reader = req.body.getReader();
+  const dec = new TextDecoder();
+  let size = 0, out = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return out + dec.decode();
+    size += value.byteLength;
+    if (size > MAX_BODY) { await reader.cancel(); return null; }
+    out += dec.decode(value, { stream: true });
+  }
+}
 const tooLarge = () => new Response(JSON.stringify(err(null, -32600, "Request too large")), { status: 413, headers: JSON_HEADERS });
 
 export async function handleRequest(req: Request, env: Env, s: Store): Promise<Response> {
@@ -98,8 +112,8 @@ export async function handleRequest(req: Request, env: Env, s: Store): Promise<R
   let body: Rpc | Rpc[];
   try {
     if (Number(req.headers.get("content-length") ?? 0) > MAX_BODY) return tooLarge();
-    const raw = await req.text();
-    if (raw.length > MAX_BODY) return tooLarge();
+    const raw = await readCapped(req);
+    if (raw === null) return tooLarge();
     body = JSON.parse(raw) as Rpc | Rpc[];
   } catch {
     return new Response(JSON.stringify(err(null, -32700, "Parse error")), { status: 400, headers: JSON_HEADERS });
