@@ -40,8 +40,8 @@ export class Store {
     if (!res.ok) throw new Error(`upstream ${res.status}`);
     const value = (await res.json()) as T;
     if (this.json_.size >= MAX_CACHED_BUCKETS) {
-      const oldest = this.json_.keys().next().value as string;
-      if (oldest !== "/data/mcp/catalog.json") this.json_.delete(oldest);
+      // الفهرس يُحمَّل أوّلًا فيبقى أقدم عنصر: يُحذف أقدم ما سواه، وإلّا لم يُحذف شيء.
+      for (const old of this.json_.keys()) if (old !== "/data/mcp/catalog.json") { this.json_.delete(old); break; }
     }
     this.json_.set(path, { at: Date.now(), value });
     return value;
@@ -63,7 +63,7 @@ export class Store {
     if (this.fresh(this.lines)) return this.lines.value;
     const res = await this.fetcher("/data/mcp/quran.txt");
     if (!res.ok) throw new Error(`upstream ${res.status}`);
-    const value = (await res.text()).split("\n").map((l) => {
+    const value = (await res.text()).split("\n").filter((l) => l.includes("\t")).map((l) => {
       const [ref, ut, ku, ki] = l.split("\t");
       return { ref, ut, ku: ` ${ku} `, ki: ` ${ki} ` }; // مبطَّنان بمسافة لمطابقة حدود الكلمة بلا كلفة لكلّ بحث
     });

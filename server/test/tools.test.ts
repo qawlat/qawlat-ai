@@ -216,3 +216,22 @@ test("verify_quote: لا جزء كلمةٍ مطابقًا، ولا إقرار ب
   assert.notEqual(alt.status, "exact");
   assert.doesNotMatch(alt.verdict ?? "", /الحروف مطابقة/);
 });
+
+test("حدود الطلب: الحجم والدفعة والجذر الموروث", async () => {
+  const post = (body: string) => handleRequest(new Request("https://x/mcp", { method: "POST", body }), {}, st);
+  const ping = { jsonrpc: "2.0", id: 1, method: "ping" };
+  assert.equal((await post("[]")).status, 400);
+  assert.equal((await post(JSON.stringify(Array(11).fill(ping)))).status, 400);
+  assert.equal((await post(JSON.stringify(Array(10).fill(ping)))).status, 200);
+  assert.equal((await post(JSON.stringify({ ...ping, x: "a".repeat(70_000) }))).status, 413);
+  await assert.rejects(call("get_root", { root: "constructor" }), ToolError);
+});
+
+test("الذاكرة محدودة: لا تتجاوز الملفّات المحفوظة سقفها، والفهرس باقٍ", async () => {
+  const s = new Store((p) => Promise.resolve(new Response(JSON.stringify({ p }))));
+  await s.json("/data/mcp/catalog.json");
+  for (let i = 0; i < 40; i++) await s.json(`/x${i}.json`);
+  const m = (s as any).json_ as Map<string, unknown>;
+  assert.ok(m.size <= 12, String(m.size));
+  assert.ok(m.has("/data/mcp/catalog.json"));
+});

@@ -32,6 +32,10 @@ const CORS = {
 };
 const JSON_HEADERS = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...CORS };
 
+// طلبات الأدوات صغيرة؛ وما فوق الحدّين ليس استعمالًا سليمًا.
+const MAX_BODY = 64 * 1024;
+const MAX_BATCH = 10;
+
 interface Rpc { jsonrpc?: string; id?: string | number | null; method?: string; params?: Record<string, unknown> }
 const ok = (id: Rpc["id"], result: unknown) => ({ jsonrpc: "2.0", id, result });
 const err = (id: Rpc["id"], code: number, message: string) => ({ jsonrpc: "2.0", id: id ?? null, error: { code, message } });
@@ -74,6 +78,8 @@ export async function handleRpc(m: Rpc, s: Store): Promise<object | null> {
   }
 }
 
+const tooLarge = () => new Response(JSON.stringify(err(null, -32600, "Request too large")), { status: 413, headers: JSON_HEADERS });
+
 export async function handleRequest(req: Request, env: Env, s: Store): Promise<Response> {
   const path = new URL(req.url).pathname.replace(/\/+$/, "") || "/";
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
@@ -91,11 +97,15 @@ export async function handleRequest(req: Request, env: Env, s: Store): Promise<R
   }
   let body: Rpc | Rpc[];
   try {
-    body = (await req.json()) as Rpc | Rpc[];
+    if (Number(req.headers.get("content-length") ?? 0) > MAX_BODY) return tooLarge();
+    const raw = await req.text();
+    if (raw.length > MAX_BODY) return tooLarge();
+    body = JSON.parse(raw) as Rpc | Rpc[];
   } catch {
     return new Response(JSON.stringify(err(null, -32700, "Parse error")), { status: 400, headers: JSON_HEADERS });
   }
   if (Array.isArray(body)) {
+    if (!body.length || body.length > MAX_BATCH) return new Response(JSON.stringify(err(null, -32600, body.length ? `Batch limit is ${MAX_BATCH}` : "Invalid Request")), { status: 400, headers: JSON_HEADERS });
     const all = await Promise.all(body.map((m) => handleRpc(m, s)));
     body.forEach((m, i) => count(env, m, outcomeOf(all[i])));
     const out = all.filter(Boolean);

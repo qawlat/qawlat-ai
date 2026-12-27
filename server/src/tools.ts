@@ -84,12 +84,13 @@ const arr = (a: Args, name: string, max: number, required = false): string[] => 
   }
   if (!Array.isArray(v) || v.some((x) => typeof x !== "string")) throw new ToolError(`المعامل ${name} يجب أن يكون قائمة نصوص.`);
   if (v.length > max) throw new ToolError(`الحدّ الأقصى ${max} عنصرًا في ${name}.`);
+  if (v.some((x) => x.length > 200)) throw new ToolError(`عناصر ${name} يجب أن تكون نصوصًا قصيرة.`);
   return v as string[];
 };
 const wrap = (data: J, source?: string) => ({ ...data, ...(source ? { source } : {}), attribution: ATTR });
 
 async function resolveRoot(cat: Catalog, input: string): Promise<string> {
-  for (const c of rootCandidates(input)) if (c in cat.roots) return c;
+  for (const c of rootCandidates(input)) if (Object.hasOwn(cat.roots, c)) return c;
   const k = key(input);
   const near = Object.keys(cat.roots).filter((r) => key(r) === k).slice(0, 8);
   if (near.length === 1) return near[0];
