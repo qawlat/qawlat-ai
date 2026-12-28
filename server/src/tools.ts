@@ -189,7 +189,7 @@ const handlers: Record<string, (a: Args, st: Store, cat: Catalog) => Promise<J>>
       if (d) {
         item.core_madlul = d.core_madlul;
         item.reader_takeaways = d.reader_takeaways;
-        if (full) Object.assign(item, { madlul: d.madlul, context_madlul: d.context_madlul, evidence_steps: d.evidence_steps, substitution_tests: d.substitution_tests, rasm_observations: d.rasm_observations, lataif: d.lataif });
+        if (full) Object.assign(item, { madlul: d.madlul, context_madlul: d.context_madlul, evidence_steps: d.evidence_steps, rasm_observations: d.rasm_observations, lataif: d.lataif });
       }
       return item;
     }));
